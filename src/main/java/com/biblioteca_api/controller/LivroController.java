@@ -21,6 +21,11 @@ import org.springframework.data.web.PagedModel;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+// ETag (carta-desafio)
+import org.springframework.http.CacheControl;
+import org.springframework.web.bind.annotation.RequestHeader;
+import java.util.Objects;
+import java.util.Optional;
 
 
 @RestController // define como controlador para p Spring
@@ -55,11 +60,38 @@ public class LivroController {
         return ResponseEntity.ok(new PagedModel<>(livroService.listar(titulo, pageable)));
     }
 
-    @GetMapping("/{id}") // Consulta por /{id}.
-    public ResponseEntity<LivroResponseDTO> buscarPorId(@PathVariable Integer id) {
-        return ResponseEntity.of(livroService.buscarPorId(id));
-    }
+    // ETag (carta-desafio)
+    
+        @GetMapping("/{id}") // Consulta por /{id}, com cache HTTP (ETag).
+    public ResponseEntity<LivroResponseDTO> buscarPorId(
+            @PathVariable Integer id,
+            @RequestHeader(value = "If-None-Match", required = false) String ifNoneMatch
+    ) {
+        Optional<LivroResponseDTO> livro = livroService.buscarPorId(id);
 
+        if (livro.isEmpty()) {
+            return ResponseEntity.notFound().build(); // 404 para ID inexistente.
+        }
+
+        LivroResponseDTO dados = livro.get();
+
+        // O ETag é calculado com os dados do livro: se algum campo mudar, o ETag muda.
+        String etag = "\"livro-" + id + "-"
+                + Objects.hash(dados.titulo(), dados.autor(), dados.quantidadeTotal()) + "\"";
+
+        // Se o cliente já tem esta versão, responde 304 sem corpo.
+        if (etag.equals(ifNoneMatch)) {
+            return ResponseEntity.status(HttpStatus.NOT_MODIFIED).eTag(etag).build();
+        }
+
+        return ResponseEntity.ok()
+                .eTag(etag)
+                .cacheControl(CacheControl.noCache()) // o cliente valida o ETag antes de reutilizar
+                .body(dados);
+    }
+    
+// ETag (carta-desafio)
+    
     @PutMapping("/{id}") // Atualiza por /{id}.
     public ResponseEntity<LivroResponseDTO> atualizar(
             @PathVariable Integer id,
