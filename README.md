@@ -293,4 +293,21 @@ Execute estes casos antes da apresentação ou deixe as requisições salvas par
 
 ## Carta-desafio
 
-Aguardando o enunciado. A história, os critérios de aceite e as alterações na API serão documentados quando a carta for recebida.
+**Cache HTTP com ETag e 304** (issue #5).
+
+**História:** como aplicação cliente que exibe o catálogo, quero reutilizar respostas de listagens de livros que mudam pouco, reduzindo tráfego e latência sem exibir dados desatualizados.
+
+**Critérios de aceite**
+1. `GET /api/livros` e `GET /api/livros/{id}` retornam `ETag` e `Cache-Control`.
+2. Se o cliente envia `If-None-Match` com o ETag atual, a resposta é `304 Not Modified`, sem corpo.
+3. Criar, atualizar ou excluir um livro altera o ETag.
+
+**Implementação:** alteração no `LivroController`. O ETag é calculado a partir dos dados: no GET por id, id, título, autor e quantidade; na listagem, o conteúdo da página e o total de livros. Qualquer mudança nesses dados gera um ETag novo. O `Cache-Control` é `no-cache`: o cliente guarda a resposta, mas confere o ETag a cada uso. Assim nunca exibe dado desatualizado e, se nada mudou, recebe só o 304.
+
+**Endpoints**
+
+| Endpoint | Resposta |
+| --- | --- |
+| `GET /api/livros/{id}` | 200 com `ETag`, ou 304 sem corpo, ou 404 |
+| `GET /api/livros` | 200 com `ETag`, ou 304 sem corpo |
+| `POST`, `PUT`, `DELETE /api/livros` | sem mudança no formato; alteram os dados, e o ETag seguinte é diferente |
