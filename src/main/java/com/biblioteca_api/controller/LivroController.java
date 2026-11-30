@@ -26,6 +26,7 @@ import org.springframework.http.CacheControl;
 import org.springframework.web.bind.annotation.RequestHeader;
 import java.util.Objects;
 import java.util.Optional;
+import org.springframework.data.domain.Page; // ADD 2
 
 
 @RestController // define como controlador para p Spring
@@ -52,14 +53,31 @@ public class LivroController {
         return ResponseEntity.ok(livroService.listar());
     } */
 
-    @GetMapping // consulta levando em consideração titulo e paginação
+    // ETag (carta-desafio)
+    
+        @GetMapping // consulta levando em consideração titulo e paginação, com cache HTTP (ETag)
     public ResponseEntity<PagedModel<LivroResponseDTO>> listar(
             @RequestParam(name = "titulo", required = false) String titulo,
-            @PageableDefault(size = 10, sort = "id") Pageable pageable
+            @PageableDefault(size = 10, sort = "id") Pageable pageable,
+            @RequestHeader(value = "If-None-Match", required = false) String ifNoneMatch
     ) {
-        return ResponseEntity.ok(new PagedModel<>(livroService.listar(titulo, pageable)));
-    }
+        Page<LivroResponseDTO> pagina = livroService.listar(titulo, pageable);
 
+        // O ETag é calculado com o conteúdo da página e o total de livros:
+        // criar, alterar ou excluir um livro muda um dos dois.
+        String etag = "\"livros-" + Objects.hash(pagina.getContent(), pagina.getTotalElements()) + "\"";
+
+        if (etag.equals(ifNoneMatch)) {
+            return ResponseEntity.status(HttpStatus.NOT_MODIFIED).eTag(etag).build();
+        }
+
+        return ResponseEntity.ok()
+                .eTag(etag)
+                .cacheControl(CacheControl.noCache())
+                .body(new PagedModel<>(pagina));
+    }
+    // ETag (carta-desafio)
+    
     // ETag (carta-desafio)
     
         @GetMapping("/{id}") // Consulta por /{id}, com cache HTTP (ETag).
