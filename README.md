@@ -7,10 +7,10 @@
 
 | Nome | Papel |
 |---|---|
-| Guilherme Rossa | Modelagem e organização do repositório |
-| Gustavo Rossa | Camada de serviço e regras de negócio |
-| Filipe | Controllers e endpoints |
-| Gabriel | Banco de dados e validação |
+| Guilherme Rossa | DTOs, validação de entrada, camada de serviço e carta-desafio (cache HTTP) |
+| Gustavo Rossa | Entidades e repositórios |
+| Filipe | Controllers, endpoints e documentação (README) |
+| Gabriel | Configuração do projeto (Maven e Spring Boot) |
 
 ## Problema
 
