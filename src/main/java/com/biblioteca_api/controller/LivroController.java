@@ -21,6 +21,12 @@ import org.springframework.data.web.PagedModel;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+// ETag (carta-desafio)
+import org.springframework.http.CacheControl;
+import org.springframework.web.bind.annotation.RequestHeader;
+import java.util.Objects;
+import java.util.Optional;
+import org.springframework.data.domain.Page; // ADD 2
 
 
 @RestController // define como controlador para p Spring
@@ -47,19 +53,63 @@ public class LivroController {
         return ResponseEntity.ok(livroService.listar());
     } */
 
-    @GetMapping // consulta levando em consideração titulo e paginação
+    // ETag (carta-desafio)
+    
+        @GetMapping // consulta levando em consideração titulo e paginação, com cache HTTP (ETag)
     public ResponseEntity<PagedModel<LivroResponseDTO>> listar(
             @RequestParam(name = "titulo", required = false) String titulo,
-            @PageableDefault(size = 10, sort = "id") Pageable pageable
+            @PageableDefault(size = 10, sort = "id") Pageable pageable,
+            @RequestHeader(value = "If-None-Match", required = false) String ifNoneMatch
     ) {
-        return ResponseEntity.ok(new PagedModel<>(livroService.listar(titulo, pageable)));
-    }
+        Page<LivroResponseDTO> pagina = livroService.listar(titulo, pageable);
 
-    @GetMapping("/{id}") // Consulta por /{id}.
-    public ResponseEntity<LivroResponseDTO> buscarPorId(@PathVariable Integer id) {
-        return ResponseEntity.of(livroService.buscarPorId(id));
-    }
+        // O ETag é calculado com o conteúdo da página e o total de livros:
+        // criar, alterar ou excluir um livro muda um dos dois.
+        String etag = "\"livros-" + Objects.hash(pagina.getContent(), pagina.getTotalElements()) + "\"";
 
+        if (etag.equals(ifNoneMatch)) {
+            return ResponseEntity.status(HttpStatus.NOT_MODIFIED).eTag(etag).build();
+        }
+
+        return ResponseEntity.ok()
+                .eTag(etag)
+                .cacheControl(CacheControl.noCache())
+                .body(new PagedModel<>(pagina));
+    }
+    // ETag (carta-desafio)
+    
+    // ETag (carta-desafio)
+    
+        @GetMapping("/{id}") // Consulta por /{id}, com cache HTTP (ETag).
+    public ResponseEntity<LivroResponseDTO> buscarPorId(
+            @PathVariable Integer id,
+            @RequestHeader(value = "If-None-Match", required = false) String ifNoneMatch
+    ) {
+        Optional<LivroResponseDTO> livro = livroService.buscarPorId(id);
+
+        if (livro.isEmpty()) {
+            return ResponseEntity.notFound().build(); // 404 para ID inexistente.
+        }
+
+        LivroResponseDTO dados = livro.get();
+
+        // O ETag é calculado com os dados do livro: se algum campo mudar, o ETag muda.
+        String etag = "\"livro-" + id + "-"
+                + Objects.hash(dados.titulo(), dados.autor(), dados.quantidadeTotal()) + "\"";
+
+        // Se o cliente já tem esta versão, responde 304 sem corpo.
+        if (etag.equals(ifNoneMatch)) {
+            return ResponseEntity.status(HttpStatus.NOT_MODIFIED).eTag(etag).build();
+        }
+
+        return ResponseEntity.ok()
+                .eTag(etag)
+                .cacheControl(CacheControl.noCache()) // o cliente valida o ETag antes de reutilizar
+                .body(dados);
+    }
+    
+// ETag (carta-desafio)
+    
     @PutMapping("/{id}") // Atualiza por /{id}.
     public ResponseEntity<LivroResponseDTO> atualizar(
             @PathVariable Integer id,
